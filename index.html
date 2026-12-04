@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1a73e8">
-  <link rel="manifest" href="manifest.json">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Abastecimento Moto</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1a73e8">
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -22,6 +22,26 @@
       border-radius: 12px;
       box-shadow: 0 4px 10px rgba(0,0,0,0.1);
     }
+    .header-app {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .header-app h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #1a73e8;
+    }
+    .badge-versao {
+      background: #e8f0fe;
+      color: #1967d2;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 8px;
+      border-radius: 12px;
+      border: 1px solid #d2e3fc;
+    }
     #barraOffline {
       display: none;
       background-color: #fef7e0;
@@ -37,7 +57,7 @@
       background-color: #fbbc04;
       color: #202124;
       border: none;
-      padding: 8px 14px;
+      padding: 6px 12px;
       border-radius: 6px;
       font-weight: bold;
       margin-top: 6px;
@@ -148,7 +168,7 @@
       font-weight: bold;
       font-size: 12px;
     }
-    .card-actions {
+    .card-acoes {
       display: flex;
       gap: 8px;
       margin-top: 10px;
@@ -218,11 +238,22 @@
       font-size: 15px;
       cursor: pointer;
     }
+    .rodape-versao {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 11px;
+      color: #888;
+    }
   </style>
 </head>
 <body>
 
 <div class="container">
+  <div class="header-app">
+    <h2>🏍️ Abastecimento Moto</h2>
+    <span class="badge-versao" id="badgeVersao">v6.0</span>
+  </div>
+
   <div id="barraOffline">
     <span id="textoOffline">Você tem ações aguardando conexão.</span><br>
     <button class="btn-sync" id="btnSync" onclick="sincronizarFila()">🔄 Sincronizar Agora</button>
@@ -234,6 +265,7 @@
     <button class="tab-btn" id="btnTabConfig" onclick="mudarTela('config')">⚙️ Config</button>
   </div>
 
+  <!-- TELA 1: REGISTRO -->
   <div id="telaRegistro">
     <label>Data do Abastecimento</label>
     <input type="date" id="data" required>
@@ -254,20 +286,25 @@
     <div id="resultado"></div>
   </div>
 
+  <!-- TELA 2: HISTÓRICO -->
   <div id="telaHistorico" style="display: none;">
     <div id="listaHistorico">Carregando registros...</div>
   </div>
 
+  <!-- TELA 3: CONFIGURAÇÃO -->
   <div id="telaConfig" style="display: none;">
-    <h3 style="margin-top:0; color:#1a73e8;">⚙️ Conexão com a Planilha</h3>
-    <p style="font-size: 13px; color: #555;">Cole abaixo a URL do App da Web (terminada em <b>/exec</b>) gerada no Google Apps Script:</p>
-    <label>URL da API (Google Apps Script)</label>
-    <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <label>URL da API (Google Apps Script /exec)</label>
+    <input type="url" id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec">
     <button class="btn-salvar" onclick="salvarConfig()">Salvar Conexão</button>
-    <div id="msgConfig" style="margin-top:15px; text-align:center; font-weight:bold; color:#137333;"></div>
+    <p style="font-size:12px; color:#666; margin-top:12px;">
+      Cole acima o link terminado em <strong>/exec</strong> gerado na implantação do Google Apps Script.
+    </p>
   </div>
+
+  <div class="rodape-versao">Versão do App: <strong>v6.0</strong></div>
 </div>
 
+<!-- MODAL DE EDIÇÃO -->
 <div class="modal-overlay" id="modalEdicao">
   <div class="modal-box">
     <h3 style="margin-top:0; color:#1a73e8;">✏️ Editar Abastecimento</h3>
@@ -296,6 +333,8 @@
 </div>
 
 <script>
+  const APP_VERSION = 'v6.0';
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').then(function(reg) {
       reg.update();
@@ -307,46 +346,46 @@
   document.getElementById('data').valueAsDate = new Date();
   var registrosAtuais = [];
 
-  function getApiUrl() {
-    return localStorage.getItem('apiUrlMoto') || '';
+  function obterApiUrl() {
+    return localStorage.getItem('moto_api_url') || '';
   }
 
-  window.onload = function() {
-    var urlSalva = getApiUrl();
-    if (!urlSalva) {
-      mudarTela('config');
+  function salvarConfig() {
+    var url = document.getElementById('apiUrl').value.trim();
+    if (!url || !url.startsWith('http')) {
+      alert('Por favor, insira uma URL válida terminada em /exec.');
+      return;
+    }
+    localStorage.setItem('moto_api_url', url);
+    alert('Conexão salva com sucesso!');
+    mudarTela('registro');
+  }
+
+  window.addEventListener('load', function() {
+    var urlSalva = obterApiUrl();
+    if (urlSalva) {
+      document.getElementById('apiUrl').value = urlSalva;
     } else {
-      document.getElementById('inputApiUrl').value = urlSalva;
+      mudarTela('config');
     }
     atualizarBarraOffline();
-  };
+    if (navigator.onLine && obterFilaOffline().length > 0) {
+      sincronizarFila();
+    }
+  });
 
   window.addEventListener('online', function() {
     sincronizarFila();
   });
-
-  function salvarConfig() {
-    var url = document.getElementById('inputApiUrl').value.trim();
-    if (!url || url.indexOf('/exec') === -1) {
-      alert('Por favor, insira uma URL válida terminada em /exec');
-      return;
-    }
-    localStorage.setItem('apiUrlMoto', url);
-    document.getElementById('msgConfig').innerText = '✅ Conexão salva com sucesso!';
-    setTimeout(function() {
-      document.getElementById('msgConfig').innerText = '';
-      mudarTela('registro');
-    }, 1000);
-  }
 
   function obterFilaOffline() {
     var fila = localStorage.getItem('filaAcoesMoto');
     return fila ? JSON.parse(fila) : [];
   }
 
-  function adicionarNaFilaOffline(acao, dados) {
+  function salvarNaFilaOffline(item) {
     var fila = obterFilaOffline();
-    fila.push({ acao: acao, dados: dados });
+    fila.push(item);
     localStorage.setItem('filaAcoesMoto', JSON.stringify(fila));
     atualizarBarraOffline();
   }
@@ -358,7 +397,7 @@
     
     if (fila.length > 0) {
       barra.style.display = 'block';
-      texto.innerText = "⚠️ " + fila.length + " alteração(ões) salva(s) no celular aguardando internet.";
+      texto.innerText = "⚠️ " + fila.length + " operação(ões) salva(s) no celular aguardando internet.";
     } else {
       barra.style.display = 'none';
     }
@@ -368,11 +407,11 @@
     document.getElementById('telaRegistro').style.display = (tela === 'registro') ? 'block' : 'none';
     document.getElementById('telaHistorico').style.display = (tela === 'historico') ? 'block' : 'none';
     document.getElementById('telaConfig').style.display = (tela === 'config') ? 'block' : 'none';
-
+    
     document.getElementById('btnTabRegistro').classList.toggle('active', tela === 'registro');
     document.getElementById('btnTabHistorico').classList.toggle('active', tela === 'historico');
     document.getElementById('btnTabConfig').classList.toggle('active', tela === 'config');
-
+    
     if (tela === 'historico') {
       carregarHistorico();
     }
@@ -382,8 +421,10 @@
     var litros = parseFloat(document.getElementById('litros').value);
     var total = parseFloat(document.getElementById('valorTotal').value);
     var preview = document.getElementById('previewLitro');
+    
     if (litros > 0 && total > 0) {
-      preview.innerText = "Valor do Litro: R$ " + (total / litros).toFixed(3).replace('.', ',');
+      var preco = (total / litros).toFixed(3);
+      preview.innerText = "Valor do Litro: R$ " + preco.replace('.', ',');
     } else {
       preview.innerText = "Valor do Litro: R$ 0,000";
     }
@@ -393,8 +434,10 @@
     var litros = parseFloat(document.getElementById('editLitros').value);
     var total = parseFloat(document.getElementById('editValorTotal').value);
     var preview = document.getElementById('editPreviewLitro');
+    
     if (litros > 0 && total > 0) {
-      preview.innerText = "Valor do Litro: R$ " + (total / litros).toFixed(3).replace('.', ',');
+      var preco = (total / litros).toFixed(3);
+      preview.innerText = "Valor do Litro: R$ " + preco.replace('.', ',');
     } else {
       preview.innerText = "Valor do Litro: R$ 0,000";
     }
@@ -407,20 +450,25 @@
     document.getElementById('previewLitro').innerText = "Valor do Litro: R$ 0,000";
   }
 
-  function enviarPostApi(acao, dados) {
-    var apiUrl = getApiUrl();
+  function enviarParaApi(payload) {
+    var apiUrl = obterApiUrl();
+    if (!apiUrl) {
+      return Promise.reject('URL da API não configurada');
+    }
     return fetch(apiUrl, {
       method: 'POST',
       mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ acao: acao, dados: dados })
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(payload)
     });
   }
 
   function salvar() {
-    var apiUrl = getApiUrl();
+    var apiUrl = obterApiUrl();
     if (!apiUrl) {
-      alert("Configure a URL da planilha na aba Config primeiro.");
+      alert("Configure primeiro o link da planilha na aba Config.");
       mudarTela('config');
       return;
     }
@@ -438,8 +486,11 @@
       return;
     }
 
+    var payload = { acao: 'registrar', dados: dados };
+
     if (!navigator.onLine || obterFilaOffline().length > 0) {
-      finalizarSalvamentoOffline(dados);
+      salvarNaFilaOffline(payload);
+      finalizarMensagemOffline(dados, "Sem conexão! Salvo no celular 📱");
       if (navigator.onLine) sincronizarFila();
       return;
     }
@@ -447,38 +498,37 @@
     btn.disabled = true;
     btn.innerText = "Enviando...";
 
-    enviarPostApi('registrar', dados)
+    enviarParaApi(payload)
       .then(function() {
         var preco = (parseFloat(dados.valorTotal) / parseFloat(dados.litros)).toFixed(3);
         var resDiv = document.getElementById('resultado');
         resDiv.style.display = "block";
         resDiv.style.backgroundColor = "#e6f4ea";
         resDiv.style.color = "#137333";
-        resDiv.innerHTML = "<strong>Salvo na nuvem!</strong><br><br>" +
+        resDiv.innerHTML = "<strong>Salvo com sucesso!</strong><br><br>" +
                            "Preço do Litro: R$ " + preco.replace('.', ',') + "<br>" +
-                           "<em>Acesse o Histórico para ver a média atualizada.</em>";
+                           "<em>Acesse o Histórico para ver a média e os dias calculados.</em>";
         limparFormulario();
         btn.disabled = false;
         btn.innerText = "Registrar Abastecimento";
       })
       .catch(function() {
-        finalizarSalvamentoOffline(dados);
+        salvarNaFilaOffline(payload);
+        finalizarMensagemOffline(dados, "Sinal fraco! Salvo no celular 📱");
         btn.disabled = false;
         btn.innerText = "Registrar Abastecimento";
       });
   }
 
-  function finalizarSalvamentoOffline(dados) {
-    adicionarNaFilaOffline('registrar', dados);
+  function finalizarMensagemOffline(dados, titulo) {
     var precoEstimado = (parseFloat(dados.valorTotal) / parseFloat(dados.litros)).toFixed(3);
-    
     var resDiv = document.getElementById('resultado');
     resDiv.style.display = "block";
     resDiv.style.backgroundColor = "#fef7e0";
     resDiv.style.color = "#b06000";
-    resDiv.innerHTML = "<strong>Sem conexão! Salvo no celular 📱</strong><br><br>" +
+    resDiv.innerHTML = "<strong>" + titulo + "</strong><br><br>" +
                        "Preço do Litro: R$ " + precoEstimado.replace('.', ',') + "<br>" +
-                       "<em>Será enviado assim que a internet voltar.</em>";
+                       "<em>Será enviado automaticamente quando a internet voltar.</em>";
     limparFormulario();
   }
 
@@ -499,25 +549,19 @@
 
     var itemAtual = fila[0];
 
-    enviarPostApi(itemAtual.acao, itemAtual.dados)
+    enviarParaApi(itemAtual)
       .then(function() {
         fila.shift();
         localStorage.setItem('filaAcoesMoto', JSON.stringify(fila));
         atualizarBarraOffline();
 
         if (fila.length > 0) {
-          setTimeout(sincronizarFila, 600);
+          setTimeout(sincronizarFila, 800);
         } else {
           if (btnSync) {
             btnSync.disabled = false;
             btnSync.innerText = "🔄 Sincronizar Agora";
           }
-          var resDiv = document.getElementById('resultado');
-          resDiv.style.display = "block";
-          resDiv.style.backgroundColor = "#e6f4ea";
-          resDiv.style.color = "#137333";
-          resDiv.innerHTML = "<strong>Sincronização concluída!</strong><br>Todos os registros foram atualizados.";
-          
           if (document.getElementById('telaHistorico').style.display === 'block') {
             setTimeout(carregarHistorico, 1000);
           }
@@ -548,14 +592,13 @@
 
     for (var j = filaOffline.length - 1; j >= 0; j--) {
       var item = filaOffline[j];
-      var p = item.dados;
-      if (item.acao === 'registrar' || item.acao === 'editar') {
-        var precoL = parseFloat(p.litros) > 0 ? (parseFloat(p.valorTotal) / parseFloat(p.litros)).toFixed(3) : "0.000";
-        var labelStatus = item.acao === 'editar' ? "⏳ Edição pendente" : "⏳ Novo pendente";
+      if (item.acao === 'registrar') {
+        var p = item.dados;
+        var precoL = (parseFloat(p.valorTotal) / parseFloat(p.litros)).toFixed(3);
         html += '<div class="card pendente">' +
                   '<div class="card-header">' +
                     '<span>📅 ' + formatarDataBR(p.data) + '</span>' +
-                    '<span class="badge-pendente">' + labelStatus + '</span>' +
+                    '<span class="badge-pendente">⏳ Aguardando envio</span>' +
                   '</div>' +
                   '<div class="card-grid">' +
                     '<div><strong>Hodômetro:</strong> ' + p.hodometro + ' km</div>' +
@@ -563,15 +606,15 @@
                     '<div><strong>Total:</strong> R$ ' + parseFloat(p.valorTotal).toFixed(2).replace('.', ',') + '</div>' +
                     '<div><strong>Litro:</strong> R$ ' + precoL.replace('.', ',') + '</div>' +
                   '</div>' +
-                  '<div class="card-actions">' +
+                  '<div class="card-acoes">' +
                     '<button class="btn-editar" onclick="abrirEdicaoOffline(' + j + ')">✏️ Editar</button>' +
-                    '<button class="btn-remover" onclick="removerRegistroOffline(' + j + ')">🗑️ Remover</button>' +
+                    '<button class="btn-remover" onclick="removerOffline(' + j + ')">🗑️ Remover</button>' +
                   '</div>' +
                 '</div>';
       }
     }
 
-    if (registrosAtuais.length === 0 && filaOffline.length === 0) {
+    if (registrosAtuais.length === 0 && html === "") {
       listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Nenhum abastecimento registrado ainda.</p>";
       return;
     }
@@ -591,9 +634,9 @@
                   '<div><strong>Rodados:</strong> ' + (r.kmRodados || '-') + '</div>' +
                   '<div><strong>Intervalo:</strong> ' + (r.dias || '-') + '</div>' +
                 '</div>' +
-                '<div class="card-actions">' +
+                '<div class="card-acoes">' +
                   '<button class="btn-editar" onclick="abrirEdicao(' + i + ')">✏️ Editar</button>' +
-                  '<button class="btn-remover" onclick="removerRegistro(' + r.linha + ', '' + formatarDataBR(r.data) + '')">🗑️ Remover</button>' +
+                  '<button class="btn-remover" onclick="removerRegistro(' + i + ')">🗑️ Remover</button>' +
                 '</div>' +
               '</div>';
     }
@@ -602,13 +645,13 @@
   }
 
   function carregarHistorico() {
-    var apiUrl = getApiUrl();
+    var listaDiv = document.getElementById('listaHistorico');
+    var apiUrl = obterApiUrl();
+
     if (!apiUrl) {
-      mudarTela('config');
+      listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Configure a URL na aba Config.</p>";
       return;
     }
-
-    var listaDiv = document.getElementById('listaHistorico');
 
     if (!navigator.onLine) {
       var cache = localStorage.getItem('cacheHistoricoMoto');
@@ -618,7 +661,7 @@
 
     listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Buscando abastecimentos...</p>";
 
-    fetch(apiUrl + '?t=' + new Date().getTime())
+    fetch(apiUrl)
       .then(function(response) { return response.json(); })
       .then(function(registros) {
         localStorage.setItem('cacheHistoricoMoto', JSON.stringify(registros));
@@ -649,9 +692,9 @@
     document.getElementById('editTipo').value = 'offline';
     document.getElementById('editLinha').value = index;
     document.getElementById('editData').value = reg.data;
-    document.getElementById('editHodometro').value = String(reg.hodometro).replace(',', '.');
-    document.getElementById('editLitros').value = String(reg.litros).replace(',', '.');
-    document.getElementById('editValorTotal').value = String(reg.valorTotal).replace(',', '.');
+    document.getElementById('editHodometro').value = reg.hodometro;
+    document.getElementById('editLitros').value = reg.litros;
+    document.getElementById('editValorTotal').value = reg.valorTotal;
     
     calcularLitroEdicao();
     document.getElementById('modalEdicao').style.display = 'block';
@@ -679,16 +722,11 @@
 
     if (tipo === 'offline') {
       var fila = obterFilaOffline();
-      var acaoOriginal = fila[parseInt(linhaOuIndex)].acao;
-      fila[parseInt(linhaOuIndex)] = {
-        acao: acaoOriginal,
-        dados: {
-          linha: fila[parseInt(linhaOuIndex)].dados.linha,
-          data: dados.data,
-          hodometro: dados.hodometro,
-          litros: dados.litros,
-          valorTotal: dados.valorTotal
-        }
+      fila[parseInt(linhaOuIndex)].dados = {
+        data: dados.data,
+        hodometro: dados.hodometro,
+        litros: dados.litros,
+        valorTotal: dados.valorTotal
       };
       localStorage.setItem('filaAcoesMoto', JSON.stringify(fila));
       fecharModal();
@@ -696,10 +734,25 @@
       return;
     }
 
+    var payload = { acao: 'editar', dados: dados };
+
     if (!navigator.onLine) {
-      adicionarNaFilaOffline('editar', dados);
+      salvarNaFilaOffline(payload);
+      // Atualiza também no cache local para refletir imediatamente na tela
+      for (var i = 0; i < registrosAtuais.length; i++) {
+        if (String(registrosAtuais[i].linha) === String(dados.linha)) {
+          registrosAtuais[i].data = dados.data;
+          registrosAtuais[i].hodometro = dados.hodometro;
+          registrosAtuais[i].litros = dados.litros;
+          registrosAtuais[i].valorTotal = parseFloat(dados.valorTotal).toFixed(2);
+          registrosAtuais[i].precoLitro = (parseFloat(dados.valorTotal) / parseFloat(dados.litros)).toFixed(3);
+          break;
+        }
+      }
+      localStorage.setItem('cacheHistoricoMoto', JSON.stringify(registrosAtuais));
       fecharModal();
-      carregarHistorico();
+      renderizarLista(registrosAtuais);
+      alert("Sem internet! Edição salva no celular e será sincronizada automaticamente.");
       return;
     }
 
@@ -707,7 +760,7 @@
     btn.disabled = true;
     btn.innerText = "Salvando...";
 
-    enviarPostApi('editar', dados)
+    enviarParaApi(payload)
       .then(function() {
         btn.disabled = false;
         btn.innerText = "Salvar";
@@ -715,47 +768,52 @@
         setTimeout(carregarHistorico, 1000);
       })
       .catch(function() {
-        adicionarNaFilaOffline('editar', dados);
+        salvarNaFilaOffline(payload);
         btn.disabled = false;
         btn.innerText = "Salvar";
         fecharModal();
-        carregarHistorico();
+        alert("Sinal fraco! Edição salva no celular para sincronizar depois.");
       });
   }
 
-  function removerRegistro(linha, dataFormatada) {
-    if (!confirm("Deseja realmente excluir o abastecimento do dia " + dataFormatada + "?")) {
-      return;
-    }
-
-    if (!navigator.onLine) {
-      adicionarNaFilaOffline('excluir', { linha: linha });
-      alert("Sem internet: a exclusão foi colocada na fila e será feita quando conectar.");
-      return;
-    }
-
-    var listaDiv = document.getElementById('listaHistorico');
-    listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Removendo e recalculando...</p>";
-
-    enviarPostApi('excluir', { linha: linha })
-      .then(function() {
-        setTimeout(carregarHistorico, 1200);
-      })
-      .catch(function() {
-        alert("Não foi possível conectar agora. Tente novamente.");
-        carregarHistorico();
-      });
-  }
-
-  function removerRegistroOffline(index) {
-    if (!confirm("Deseja cancelar este item pendente no celular?")) {
-      return;
-    }
+  function removerOffline(index) {
+    if (!confirm("Remover este registro pendente do celular?")) return;
     var fila = obterFilaOffline();
     fila.splice(index, 1);
     localStorage.setItem('filaAcoesMoto', JSON.stringify(fila));
     atualizarBarraOffline();
     carregarHistorico();
+  }
+
+  function removerRegistro(index) {
+    var reg = registrosAtuais[index];
+    if (!confirm("Tem certeza que deseja excluir o abastecimento do dia " + formatarDataBR(reg.data) + "?")) {
+      return;
+    }
+
+    var payload = { acao: 'excluir', dados: { linha: reg.linha } };
+
+    if (!navigator.onLine) {
+      salvarNaFilaOffline(payload);
+      registrosAtuais.splice(index, 1);
+      localStorage.setItem('cacheHistoricoMoto', JSON.stringify(registrosAtuais));
+      renderizarLista(registrosAtuais);
+      alert("Sem internet! Exclusão salva na fila para sincronizar depois.");
+      return;
+    }
+
+    var listaDiv = document.getElementById('listaHistorico');
+    listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Removendo registro...</p>";
+
+    enviarParaApi(payload)
+      .then(function() {
+        setTimeout(carregarHistorico, 1000);
+      })
+      .catch(function() {
+        salvarNaFilaOffline(payload);
+        alert("Sinal fraco! Exclusão salva na fila para sincronizar depois.");
+        carregarHistorico();
+      });
   }
 </script>
 
