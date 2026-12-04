@@ -4,10 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Abastecimento Moto</title>
-  <meta name="theme-color" content="#1a73e8">
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/2972/2972185.png">
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2972/2972185.png">
+  <meta name="theme-color" content="#1a73e8">
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -52,7 +50,7 @@
     }
     .tab-btn {
       flex: 1;
-      padding: 12px;
+      padding: 10px 4px;
       background: none;
       border: none;
       font-size: 14px;
@@ -104,7 +102,6 @@
       color: #137333;
       display: none;
       text-align: center;
-      line-height: 1.5;
     }
     .card {
       background: #f8f9fa;
@@ -167,7 +164,7 @@
       font-size: 13px;
       cursor: pointer;
     }
-    .btn-excluir {
+    .btn-remover {
       flex: 1;
       padding: 8px;
       background: #fce8e6;
@@ -221,15 +218,6 @@
       font-size: 15px;
       cursor: pointer;
     }
-    .info-config {
-      font-size: 13px;
-      color: #555;
-      background: #f8f9fa;
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid #e0e0e0;
-      line-height: 1.5;
-    }
   </style>
 </head>
 <body>
@@ -246,7 +234,6 @@
     <button class="tab-btn" id="btnTabConfig" onclick="mudarTela('config')">⚙️ Config</button>
   </div>
 
-  <!-- TELA 1: REGISTRO -->
   <div id="telaRegistro">
     <label>Data do Abastecimento</label>
     <input type="date" id="data" required>
@@ -267,24 +254,20 @@
     <div id="resultado"></div>
   </div>
 
-  <!-- TELA 2: HISTÓRICO -->
   <div id="telaHistorico" style="display: none;">
     <div id="listaHistorico">Carregando registros...</div>
   </div>
 
-  <!-- TELA 3: CONFIGURAÇÃO -->
   <div id="telaConfig" style="display: none;">
-    <div class="info-config">
-      Cole abaixo a <strong>URL do App da Web</strong> gerada no seu Google Apps Script para conectar o aplicativo à sua planilha. Ela fica salva apenas neste celular.
-    </div>
-    <label>URL da API (Google Apps Script)</label>
+    <h3 style="margin-top:0; color:#1a73e8;">⚙️ Conexão com a Planilha</h3>
+    <p style="font-size:13px; color:#555;">Cole abaixo a URL do App da Web (/exec) gerada no Google Apps Script:</p>
+    <label>URL da API (/exec)</label>
     <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec">
-    <button class="btn-salvar" onclick="salvarUrlApi()">Salvar Conexão</button>
-    <div id="msgConfig" style="margin-top:15px; text-align:center; font-weight:bold; color:#137333;"></div>
+    <button class="btn-salvar" onclick="salvarApiUrl()">Salvar Conexão</button>
+    <div id="msgConfig" style="margin-top:12px; font-size:13px; text-align:center; color:#137333; font-weight:bold;"></div>
   </div>
 </div>
 
-<!-- MODAL DE EDIÇÃO -->
 <div class="modal-overlay" id="modalEdicao">
   <div class="modal-box">
     <h3 style="margin-top:0; color:#1a73e8;">✏️ Editar Abastecimento</h3>
@@ -313,23 +296,36 @@
 </div>
 
 <script>
-  // Registra o Service Worker para funcionar 100% Offline
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function() {
-      navigator.serviceWorker.register('sw.js').catch(function(err) {
-        console.log('Erro SW:', err);
-      });
+    navigator.serviceWorker.register('sw.js').catch(function(err) {
+      console.log('SW falhou:', err);
     });
   }
 
   document.getElementById('data').valueAsDate = new Date();
   var registrosAtuais = [];
 
-  // Verifica se a URL da API já está configurada
-  var apiUrlSalva = localStorage.getItem('googleScriptApiUrl') || '';
-  document.getElementById('inputApiUrl').value = apiUrlSalva;
-  if (!apiUrlSalva) {
+  function getApiUrl() {
+    return localStorage.getItem('apiUrlMoto') || '';
+  }
+
+  function salvarApiUrl() {
+    var url = document.getElementById('inputApiUrl').value.trim();
+    if (!url || !url.includes('/exec')) {
+      alert('Por favor, cole uma URL válida terminada em /exec.');
+      return;
+    }
+    localStorage.setItem('apiUrlMoto', url);
+    document.getElementById('msgConfig').innerText = '✅ Conexão salva com sucesso!';
+    setTimeout(function() {
+      mudarTela('registro');
+    }, 1000);
+  }
+
+  if (!getApiUrl()) {
     mudarTela('config');
+  } else {
+    document.getElementById('inputApiUrl').value = getApiUrl();
   }
 
   atualizarBarraOffline();
@@ -337,24 +333,6 @@
   window.addEventListener('online', function() {
     sincronizarFila();
   });
-
-  function obterApiUrl() {
-    return localStorage.getItem('googleScriptApiUrl') || '';
-  }
-
-  function salvarUrlApi() {
-    var url = document.getElementById('inputApiUrl').value.trim();
-    if (!url || url.indexOf('script.google.com') === -1) {
-      alert("Por favor, cole uma URL válida do Google Apps Script.");
-      return;
-    }
-    localStorage.setItem('googleScriptApiUrl', url);
-    document.getElementById('msgConfig').innerText = "✅ Conexão salva com sucesso!";
-    setTimeout(function() {
-      document.getElementById('msgConfig').innerText = "";
-      mudarTela('registro');
-    }, 1200);
-  }
 
   function obterFilaOffline() {
     var fila = localStorage.getItem('filaAbastecimentos');
@@ -382,16 +360,24 @@
   }
 
   function mudarTela(tela) {
-    document.getElementById('telaRegistro').style.display = tela === 'registro' ? 'block' : 'none';
-    document.getElementById('telaHistorico').style.display = tela === 'historico' ? 'block' : 'none';
-    document.getElementById('telaConfig').style.display = tela === 'config' ? 'block' : 'none';
+    document.getElementById('telaRegistro').style.display = 'none';
+    document.getElementById('telaHistorico').style.display = 'none';
+    document.getElementById('telaConfig').style.display = 'none';
+    document.getElementById('btnTabRegistro').classList.remove('active');
+    document.getElementById('btnTabHistorico').classList.remove('active');
+    document.getElementById('btnTabConfig').classList.remove('active');
 
-    document.getElementById('btnTabRegistro').classList.toggle('active', tela === 'registro');
-    document.getElementById('btnTabHistorico').classList.toggle('active', tela === 'historico');
-    document.getElementById('btnTabConfig').classList.toggle('active', tela === 'config');
-
-    if (tela === 'historico') {
+    if (tela === 'registro') {
+      document.getElementById('telaRegistro').style.display = 'block';
+      document.getElementById('btnTabRegistro').classList.add('active');
+    } else if (tela === 'historico') {
+      document.getElementById('telaHistorico').style.display = 'block';
+      document.getElementById('btnTabHistorico').classList.add('active');
       carregarHistorico();
+    } else if (tela === 'config') {
+      document.getElementById('telaConfig').style.display = 'block';
+      document.getElementById('btnTabConfig').classList.add('active');
+      document.getElementById('inputApiUrl').value = getApiUrl();
     }
   }
 
@@ -428,10 +414,22 @@
     document.getElementById('previewLitro').innerText = "Valor do Litro: R$ 0,000";
   }
 
-  function salvar() {
-    var apiUrl = obterApiUrl();
-    if (!apiUrl) {
-      alert("Configure primeiro a URL do Google Apps Script na aba Config.");
+  async function enviarPostApi(payload) {
+    var url = getApiUrl();
+    if (!url) throw new Error('URL não configurada');
+
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return { status: 'ok' };
+  }
+
+  async function salvar() {
+    if (!getApiUrl()) {
+      alert('Configure a URL da planilha na aba Config primeiro.');
       mudarTela('config');
       return;
     }
@@ -466,34 +464,23 @@
       return;
     }
 
-    fetch(apiUrl + "?acao=registrar", {
-      method: "POST",
-      body: JSON.stringify(dados)
-    })
-    .then(function(res) { return res.json(); })
-    .then(function(json) {
-      if (json.status === 'ok') {
-        var r = json.resposta;
-        var resDiv = document.getElementById('resultado');
-        resDiv.style.display = "block";
-        resDiv.style.backgroundColor = "#e6f4ea";
-        resDiv.style.color = "#137333";
-        resDiv.innerHTML = "<strong>Salvo na nuvem!</strong><br><br>" +
-                           "Preço do Litro: R$ " + String(r.precoLitro).replace('.', ',') + "<br>" +
-                           "Média de Consumo: <strong>" + r.media + "</strong><br>" +
-                           "Distância: <strong>" + r.kmRodados + "</strong> (" + r.dias + ")";
-        limparFormulario();
-      } else {
-        throw new Error(json.mensagem);
-      }
-      btn.disabled = false;
-      btn.innerText = "Registrar Abastecimento";
-    })
-    .catch(function() {
+    try {
+      await enviarPostApi({ acao: 'registrar', dados: dados });
+      var precoL = (parseFloat(dados.valorTotal) / parseFloat(dados.litros)).toFixed(3);
+      var resDiv = document.getElementById('resultado');
+      resDiv.style.display = "block";
+      resDiv.style.backgroundColor = "#e6f4ea";
+      resDiv.style.color = "#137333";
+      resDiv.innerHTML = "<strong>Salvo na nuvem!</strong><br><br>" +
+                         "Preço do Litro: R$ " + precoL.replace('.', ',') + "<br>" +
+                         "<em>Confira a média atualizada na aba Histórico.</em>";
+      limparFormulario();
+    } catch (e) {
       finalizarSalvamentoOffline(dados);
+    } finally {
       btn.disabled = false;
       btn.innerText = "Registrar Abastecimento";
-    });
+    }
   }
 
   function finalizarSalvamentoOffline(dados) {
@@ -506,14 +493,13 @@
     resDiv.style.color = "#b06000";
     resDiv.innerHTML = "<strong>Sem conexão! Salvo no celular 📱</strong><br><br>" +
                        "Preço do Litro: R$ " + precoEstimado.replace('.', ',') + "<br>" +
-                       "<em>Média, km e dias serão calculados ao sincronizar.</em>";
+                       "<em>Será enviado assim que a internet voltar.</em>";
     limparFormulario();
   }
 
-  function sincronizarFila() {
-    var apiUrl = obterApiUrl();
+  async function sincronizarFila() {
     var fila = obterFilaOffline();
-    if (fila.length === 0 || !apiUrl) return;
+    if (fila.length === 0) return;
 
     if (!navigator.onLine) {
       alert("Você ainda está sem conexão com a internet.");
@@ -526,44 +512,30 @@
       btnSync.innerText = "Sincronizando...";
     }
 
-    var itemAtual = fila[0];
-
-    fetch(apiUrl + "?acao=registrar", {
-      method: "POST",
-      body: JSON.stringify(itemAtual)
-    })
-    .then(function(res) { return res.json(); })
-    .then(function(json) {
-      if (json.status === 'ok') {
+    try {
+      while (fila.length > 0) {
+        var itemAtual = fila[0];
+        await enviarPostApi({ acao: 'registrar', dados: itemAtual });
         fila.shift();
         localStorage.setItem('filaAbastecimentos', JSON.stringify(fila));
         atualizarBarraOffline();
-
-        if (fila.length > 0) {
-          sincronizarFila();
-        } else {
-          if (btnSync) {
-            btnSync.disabled = false;
-            btnSync.innerText = "🔄 Sincronizar Agora";
-          }
-          var resDiv = document.getElementById('resultado');
-          resDiv.style.display = "block";
-          resDiv.style.backgroundColor = "#e6f4ea";
-          resDiv.style.color = "#137333";
-          resDiv.innerHTML = "<strong>Sincronização concluída!</strong><br>Todos os registros offline foram enviados.";
-          
-          if (document.getElementById('telaHistorico').style.display === 'block') {
-            carregarHistorico();
-          }
-        }
       }
-    })
-    .catch(function() {
+      var resDiv = document.getElementById('resultado');
+      resDiv.style.display = "block";
+      resDiv.style.backgroundColor = "#e6f4ea";
+      resDiv.style.color = "#137333";
+      resDiv.innerHTML = "<strong>Sincronização concluída!</strong><br>Todos os registros offline foram enviados.";
+      if (document.getElementById('telaHistorico').style.display === 'block') {
+        setTimeout(carregarHistorico, 1000);
+      }
+    } catch (e) {
+      alert("Falha ao sincronizar. Tente novamente quando o sinal estabilizar.");
+    } finally {
       if (btnSync) {
         btnSync.disabled = false;
         btnSync.innerText = "🔄 Sincronizar Agora";
       }
-    });
+    }
   }
 
   function formatarDataBR(dataString) {
@@ -594,12 +566,10 @@
                   '<div><strong>Litros:</strong> ' + String(p.litros).replace('.', ',') + ' L</div>' +
                   '<div><strong>Total:</strong> R$ ' + parseFloat(p.valorTotal).toFixed(2).replace('.', ',') + '</div>' +
                   '<div><strong>Litro:</strong> R$ ' + precoL.replace('.', ',') + '</div>' +
-                  '<div><strong>Rodados:</strong> <em>Aguardando</em></div>' +
-                  '<div><strong>Intervalo:</strong> <em>Aguardando</em></div>' +
                 '</div>' +
                 '<div class="card-acoes">' +
                   '<button class="btn-editar" onclick="abrirEdicaoOffline(' + j + ')">✏️ Editar</button>' +
-                  '<button class="btn-excluir" onclick="confirmarExclusaoOffline(' + j + ')">🗑️ Remover</button>' +
+                  '<button class="btn-remover" onclick="removerRegistroOffline(' + j + ')">🗑️ Remover</button>' +
                 '</div>' +
               '</div>';
     }
@@ -611,9 +581,6 @@
 
     for (var i = 0; i < registrosAtuais.length; i++) {
       var r = registrosAtuais[i];
-      var kmRod = r.kmRodados ? String(r.kmRodados).replace('.', ',') : "-";
-      var diasInt = r.dias ? r.dias : "-";
-      
       html += '<div class="card">' +
                 '<div class="card-header">' +
                   '<span>📅 ' + formatarDataBR(r.data) + '</span>' +
@@ -624,12 +591,12 @@
                   '<div><strong>Litros:</strong> ' + String(r.litros).replace('.', ',') + ' L</div>' +
                   '<div><strong>Total:</strong> R$ ' + String(r.valorTotal).replace('.', ',') + '</div>' +
                   '<div><strong>Litro:</strong> R$ ' + String(r.precoLitro).replace('.', ',') + '</div>' +
-                  '<div><strong>Rodados:</strong> ' + kmRod + '</div>' +
-                  '<div><strong>Intervalo:</strong> ' + diasInt + '</div>' +
+                  '<div><strong>Rodados:</strong> ' + r.kmRodados + '</div>' +
+                  '<div><strong>Intervalo:</strong> ' + r.dias + '</div>' +
                 '</div>' +
                 '<div class="card-acoes">' +
                   '<button class="btn-editar" onclick="abrirEdicao(' + i + ')">✏️ Editar</button>' +
-                  '<button class="btn-excluir" onclick="confirmarExclusao(' + i + ')">🗑️ Remover</button>' +
+                  '<button class="btn-remover" onclick="removerRegistro(' + i + ')">🗑️ Remover</button>' +
                 '</div>' +
               '</div>';
     }
@@ -637,11 +604,16 @@
     listaDiv.innerHTML = html;
   }
 
-  function carregarHistorico() {
-    var apiUrl = obterApiUrl();
+  async function carregarHistorico() {
     var listaDiv = document.getElementById('listaHistorico');
+    var url = getApiUrl();
 
-    if (!navigator.onLine || !apiUrl) {
+    if (!url) {
+      listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Configure a URL da planilha na aba Config.</p>";
+      return;
+    }
+
+    if (!navigator.onLine) {
       var cache = localStorage.getItem('cacheHistorico');
       renderizarLista(cache ? JSON.parse(cache) : []);
       return;
@@ -649,20 +621,15 @@
 
     listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Buscando abastecimentos...</p>";
 
-    fetch(apiUrl + "?acao=listar")
-      .then(function(res) { return res.json(); })
-      .then(function(json) {
-        if (json.status === 'ok') {
-          localStorage.setItem('cacheHistorico', JSON.stringify(json.dados));
-          renderizarLista(json.dados);
-        } else {
-          throw new Error(json.mensagem);
-        }
-      })
-      .catch(function() {
-        var cache = localStorage.getItem('cacheHistorico');
-        renderizarLista(cache ? JSON.parse(cache) : []);
-      });
+    try {
+      var response = await fetch(url + '?t=' + new Date().getTime());
+      var registros = await response.json();
+      localStorage.setItem('cacheHistorico', JSON.stringify(registros));
+      renderizarLista(registros);
+    } catch (e) {
+      var cache = localStorage.getItem('cacheHistorico');
+      renderizarLista(cache ? JSON.parse(cache) : []);
+    }
   }
 
   function abrirEdicao(index) {
@@ -700,7 +667,7 @@
     document.getElementById('modalEdicao').style.display = 'none';
   }
 
-  function salvarEdicao() {
+  async function salvarEdicao() {
     var tipo = document.getElementById('editTipo').value;
     var linhaOuIndex = document.getElementById('editLinha').value;
     var dados = {
@@ -730,74 +697,54 @@
       return;
     }
 
-    var apiUrl = obterApiUrl();
     var btn = document.getElementById('btnSalvarEdicao');
     btn.disabled = true;
     btn.innerText = "Salvando...";
 
-    fetch(apiUrl + "?acao=editar", {
-      method: "POST",
-      body: JSON.stringify(dados)
-    })
-    .then(function(res) { return res.json(); })
-    .then(function(json) {
-      btn.disabled = false;
-      btn.innerText = "Salvar";
-      if (json.status === 'ok') {
-        fecharModal();
-        carregarHistorico();
-      } else {
-        alert("Erro ao salvar alteração.");
-      }
-    })
-    .catch(function() {
+    try {
+      await enviarPostApi({ acao: 'editar', dados: dados });
+      fecharModal();
+      setTimeout(carregarHistorico, 1200);
+    } catch (e) {
       alert("Erro ao salvar alteração. Verifique sua conexão.");
+    } finally {
       btn.disabled = false;
       btn.innerText = "Salvar";
-    });
+    }
   }
 
-  function confirmarExclusao(index) {
+  async function removerRegistro(index) {
     if (!navigator.onLine) {
-      alert("Você precisa estar conectado à internet para remover um registro já salvo na nuvem.");
+      alert("Você precisa estar conectado à internet para remover um registro salvo na nuvem.");
       return;
     }
     var reg = registrosAtuais[index];
-    var dataFormatada = formatarDataBR(reg.data);
-    
-    if (confirm("Tem certeza que deseja remover o abastecimento do dia " + dataFormatada + " (" + reg.hodometro + " km)?")) {
-      var apiUrl = obterApiUrl();
-      var listaDiv = document.getElementById('listaHistorico');
-      listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Removendo e recalculando médias...</p>";
-      
-      fetch(apiUrl + "?acao=excluir&linha=" + reg.linha)
-        .then(function(res) { return res.json(); })
-        .then(function(json) {
-          if (json.status === 'ok') {
-            carregarHistorico();
-          } else {
-            alert("Erro ao remover o registro.");
-            carregarHistorico();
-          }
-        })
-        .catch(function() {
-          alert("Erro ao remover o registro. Verifique sua conexão.");
-          carregarHistorico();
-        });
+    if (!confirm("Deseja realmente remover o abastecimento do dia " + formatarDataBR(reg.data) + "?")) {
+      return;
+    }
+
+    var listaDiv = document.getElementById('listaHistorico');
+    listaDiv.innerHTML = "<p style='text-align:center; color:#666;'>Removendo e recalculando...</p>";
+
+    try {
+      await enviarPostApi({ acao: 'excluir', dados: { linha: reg.linha } });
+      setTimeout(carregarHistorico, 1200);
+    } catch (e) {
+      alert("Erro ao remover o registro.");
+      carregarHistorico();
     }
   }
 
-  function confirmarExclusaoOffline(index) {
+  function removerRegistroOffline(index) {
     var fila = obterFilaOffline();
     var reg = fila[index];
-    var dataFormatada = formatarDataBR(reg.data);
-    
-    if (confirm("Remover este registro pendente do dia " + dataFormatada + "?")) {
-      fila.splice(index, 1);
-      localStorage.setItem('filaAbastecimentos', JSON.stringify(fila));
-      atualizarBarraOffline();
-      carregarHistorico();
+    if (!confirm("Deseja remover este registro pendente do dia " + formatarDataBR(reg.data) + "?")) {
+      return;
     }
+    fila.splice(index, 1);
+    localStorage.setItem('filaAbastecimentos', JSON.stringify(fila));
+    atualizarBarraOffline();
+    carregarHistorico();
   }
 </script>
 
